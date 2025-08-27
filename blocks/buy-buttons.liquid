@@ -38,7 +38,7 @@
 %}
 
 <span
-  class="buy-buttons-block buy-buttons-block--{{ block.id }}"
+  class="buy-buttons-block js-buy-buttons-block buy-buttons-block--{{ block.id }}"
   {{ block.shopify_attributes }}
 >
   {%- if product != blank -%}
@@ -49,6 +49,7 @@
       data-product-url="{{ product.url }}"
       on:submit="/handleSubmit"
       data-quantity-default="{% if product.selected_or_first_available_variant.quantity_rule.min %}{{ product.selected_or_first_available_variant.quantity_rule.min }}{% else %}1{% endif %}"
+      data-sticky-add-top-cart="{{ block_settings.sticky_add_to_cart | json }}"
     >
       <div
         class="visually-hidden"
@@ -57,6 +58,31 @@
         aria-atomic="true"
         ref="liveRegion"
       ></div>
+      <div ref="productBriefInfo" class="product-form__product-info">
+        {% assign variant_image = product.selected_or_first_available_variant.image %}
+        {% assign fallback_image = product.featured_image %}
+
+        {% if variant_image %}
+          <img
+            src="{{ variant_image | image_url: width: 80, height: 80 }}"
+            alt="{{ product.title }}"
+            height="80"
+            width="80"
+            class="product-form__product-info-image"
+          />
+        {% elsif fallback_image %}
+          <img
+            src="{{ fallback_image | image_url: width: 80, height: 80 }}"
+            alt="{{ product.title }}"
+            height="80"
+            width="80"
+            class="product-form__product-info-image"
+          />
+        {% endif %}
+        <p>
+          {{ product.title }} {% for value in product.selected_or_first_available_variant.options %}{% if value != 'Default Title' %}<span>{{ value }}</span>{% unless forloop.last %}/{% endunless %}{% endif %}{% endfor %}
+        </p>
+      </div>
       {%- form 'product', product, id: product_form_id, novalidate: 'novalidate', data-type: 'add-to-cart-form' -%}
         <input
           type="hidden"
@@ -389,6 +415,12 @@
     {
       "type": "paragraph",
       "content": "t:content.resource_reference_product"
+    },
+    {
+      "type": "checkbox",
+      "id": "sticky_add_to_cart",
+      "label": "t:settings.sticky_add_to_cart",
+      "default": false
     },
     {
       "type": "checkbox",

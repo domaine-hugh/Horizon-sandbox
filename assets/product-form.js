@@ -159,6 +159,7 @@ if (!customElements.get('add-to-cart-component')) {
  * @property {AddToCartComponent | undefined} addToCartButtonContainer - The add to cart button container element.
  * @property {HTMLElement | undefined} addToCartTextError - The add to cart text error.
  * @property {HTMLElement | undefined} acceleratedCheckoutButtonContainer - The accelerated checkout button container element.
+ * @property {HTMLElement | undefined} productBriefInfo - The product brief information element
  * @property {HTMLElement} liveRegion - The live region.
  *
  * @extends Component<ProductFormRefs>
@@ -170,8 +171,25 @@ class ProductFormComponent extends Component {
   /** @type {number | undefined} */
   #timeout;
 
+  /** @type {HTMLElement | null} */
+  parentBlock = null;
+
+  /** @type {IntersectionObserver | null} */
+  #intersectionObserver = null;
+
+  static get observedAttributes() {
+    return ['data-sticky-add-top-cart'];
+  }
+
   connectedCallback() {
     super.connectedCallback();
+
+    this.parentBlock = this.closest('.js-buy-buttons-block');
+
+    const inQuickAdd = !!this.closest('.quick-add-modal');
+    if (!inQuickAdd && this.#isStickyEnabled()) {
+      this.#setupStickyObserver();
+    }
 
     const { signal } = this.#abortController;
     const target = this.closest('.shopify-section, dialog, product-card');
@@ -179,10 +197,52 @@ class ProductFormComponent extends Component {
     target?.addEventListener(ThemeEvents.variantSelected, this.#onVariantSelected, { signal });
   }
 
+  #isStickyEnabled(){
+    const v = this.dataset.stickyAddTopCart;
+    if (v == null) return false;
+    const val = v.trim().toLowerCase();
+    return val === 'true';
+  }
+
+  #setupStickyObserver() {
+    const parent = this.parentBlock;
+    if (!parent) return;
+
+    this.#intersectionObserver?.disconnect();
+
+    this.#intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries;
+        if (!entry) return;
+        const shouldStick = !entry.isIntersecting;
+        this.classList.toggle('is-fixed', shouldStick);
+      },
+      {
+        root: null,       
+        threshold: [0, 0.01]
+      }
+    );
+
+    this.#intersectionObserver.observe(parent);
+  }
+
+
+  /**
+   * disconnect IntersectionObserver
+   */
+  #teardownStickyObserver() {
+    if (this.#intersectionObserver) {
+      this.#intersectionObserver.disconnect();
+      this.#intersectionObserver = null;
+    }
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
 
     this.#abortController.abort();
+
+    this.#teardownStickyObserver();
   }
 
   /**
@@ -337,20 +397,27 @@ class ProductFormComponent extends Component {
     const currentAddToCartButton = addToCartButtonContainer?.refs.addToCartButton;
     const newAddToCartButton = event.detail.data.html.querySelector('[ref="addToCartButton"]');
 
-    if (!currentAddToCartButton) return;
-
-    // Update the button state
-    if (event.detail.resource == null || event.detail.resource.available == false) {
-      addToCartButtonContainer.disable();
-      this.refs.acceleratedCheckoutButtonContainer?.setAttribute('hidden', 'true');
-    } else {
-      addToCartButtonContainer.enable();
-      this.refs.acceleratedCheckoutButtonContainer?.removeAttribute('hidden');
+    const currentBrief = this.refs.productBriefInfo ?? this.querySelector('[ref="productBriefInfo"]');
+    const nextBrief = event.detail.data.html.querySelector('[ref="productBriefInfo"]');
+    if (currentBrief && nextBrief && this.#isStickyEnabled()) {
+      morph(currentBrief, nextBrief);
     }
 
-    // Update the add to cart button text and icon
-    if (newAddToCartButton) {
-      morph(currentAddToCartButton, newAddToCartButton);
+    if (currentAddToCartButton) {
+
+      // Update the button state
+      if (event.detail.resource == null || event.detail.resource.available == false) {
+        addToCartButtonContainer.disable();
+        this.refs.acceleratedCheckoutButtonContainer?.setAttribute('hidden', 'true');
+      } else {
+        addToCartButtonContainer.enable();
+        this.refs.acceleratedCheckoutButtonContainer?.removeAttribute('hidden');
+      }
+
+      // Update the add to cart button text and icon
+      if (newAddToCartButton) {
+        morph(currentAddToCartButton, newAddToCartButton);
+      }
     }
 
     // Update the variant ID

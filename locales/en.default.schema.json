@@ -605,6 +605,7 @@
     "animation_repeat": "Repeat animation",
     "add_discount_code": "Allow discounts in cart",
     "always_stack_buttons": "Always stack buttons",
+    "sticky_add_to_cart": "Enable sticky add to cart",
     "aspect_ratio": "Aspect ratio",
     "auto_rotate_announcements": "Auto-rotate announcements",
     "auto_rotate_slides": "Auto-rotate slides",
