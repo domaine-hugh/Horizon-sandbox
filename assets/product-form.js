@@ -214,18 +214,20 @@ class ProductFormComponent extends Component {
       (entries) => {
         const [entry] = entries;
         if (!entry) return;
-        const shouldStick = !entry.isIntersecting;
-        this.classList.toggle('is-fixed', shouldStick);
+
+        const rootTop = entry.rootBounds ? entry.rootBounds.top : 0;
+        const scrolledPastTop = entry.boundingClientRect.top <= rootTop;
+
+        this.classList.toggle('is-fixed', scrolledPastTop);
       },
       {
-        root: null,       
-        threshold: [0, 0.01]
+        root: null,
+        threshold: [0],
       }
     );
 
     this.#intersectionObserver.observe(parent);
   }
-
 
   /**
    * disconnect IntersectionObserver
